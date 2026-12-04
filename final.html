@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ur">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Paradise Attendance</title>
+<style>
+*{box-sizing:border-box;font-family:Arial,sans-serif}
+body{margin:0;background:#f0f4ff;padding:12px}
+.header{background:#1e3a8a;color:#fff;padding:16px;border-radius:14px;text-align:center}
+.header h1{margin:0;font-size:22px}
+.card{background:#fff;padding:14px;border-radius:14px;margin-top:12px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+label{font-size:13px;font-weight:700;display:block;margin:10px 0 5px}
+input,select{width:100%;padding:11px;border:1px solid #ddd;border-radius:9px;font-size:15px}
+.row{display:flex;gap:8px}.row input{flex:1}
+button{border:0;border-radius:9px;padding:12px;cursor:pointer;font-weight:700;width:100%;font-size:15px}
+.btn-blue{background:#2563eb;color:#fff}
+.btn-green{background:#16a34a;color:#fff;margin-top:10px}
+.btn-dark{background:#111827;color:#fff;margin-top:10px}
+.btn-orange{background:#f97316;color:#fff}
+.chip{display:inline-block;background:#e0e7ff;padding:6px 10px;border-radius:20px;font-size:12px;margin:4px 4px 0 0}
+table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px;overflow-x:auto;display:block}
+th,td{border:1px solid #e5e7eb;padding:6px;text-align:center;min-width:38px}
+th{background:#1e3a8a;color:#fff}
+td:first-child,th:first-child{text-align:left;min-width:130px;background:#fff;font-weight:700}
+select.att{width:42px;padding:4px;border:0;font-weight:700}
+.P{background:#dcfce7}.A{background:#fee2e2}.L{background:#fef9c3}.OFF{background:#f3f4f6;color:#888}
+.small{font-size:12px;color:#555}
+.hide-fees .fees-col{display:none !important}
+</style>
+</head>
+<body>
+<div class="header"><h1>🌴 Paradise Attendance</h1><p>Month Attendance • Fees • Holidays</p></div>
+<div class="card">
+<label>مہینہ اور سال</label>
+<div class="row"><select id="month"></select><select id="year"></select></div>
+<label>نیا اسٹوڈنٹ</label>
+<div class="row"><input id="sName" placeholder="نام لکھیں"><input id="sFees" type="number" placeholder="Fees"></div>
+<button class="btn-blue" onclick="addStudent()" style="margin-top:10px">+ Student Add کریں</button>
+<div id="studentList"></div>
+<button class="btn-orange" onclick="toggleFees()" style="margin-top:14px" id="feesBtn">Fees Hide کریں</button>
+<label style="margin-top:16px">چھٹی (Holiday)</label>
+<div class="row"><input type="date" id="hDate"><input id="hName" placeholder="مثال: Eid-ul-Fitr"></div>
+<button class="btn-blue" onclick="addHoliday()" style="margin-top:10px">+ Holiday Add کریں</button>
+<div id="holidayList"></div>
+</div>
+<div class="card" id="mainCard">
+<b>حاضری شیٹ - <span id="titleMonth"></span> | Total: <span id="totalStd"></span></b>
+<p class="small">P = حاضر A = غیر حاضر L = چھٹی OFF = ہفتہ / اتوار / چھٹی</p>
+<div id="tableWrap"></div>
+<button class="btn-green" onclick="saveToSheet()">Google Sheet میں Save کریں</button>
+<button class="btn-dark" onclick="window.print()">Print / PDF</button>
+<p class="small" id="status"></p>
+</div>
+<script>
+const SCRIPT_URL = "PASTE_YOUR_APPS_SCRIPT_URL_HERE";
+let defaultStudents = [];
+defaultStudents.push({name:"Hadi Bhand",fees:"600"});
+defaultStudents.push({name:"Hassnain Bhand",fees:"600"});
+defaultStudents.push({name:"Niaz Bakhar",fees:"800"});
+defaultStudents.push({name:"Mujbeeb Brikhayani",fees:"1000"});
+defaultStudents.push({name:"Ghulam Nabi",fees:"1000"});
+defaultStudents.push({name:"Faizan Bhand",fees:"1000"});
+defaultStudents.push({name:"Hassan Nawaz",fees:"1200"});
+defaultStudents.push({name:"Hussain Nawaz",fees:"800"});
+defaultStudents.push({name:"Imran Ramzan",fees:"1200"});
+defaultStudents.push({name:"Javed Ramzan",fees:"800"});
+defaultStudents.push({name:"Abdul Ghani",fees:"800"});
+defaultStudents.push({name:"Rafique Khokhar",fees:"1000"});
+defaultStudents.push({name:"Ehsan Bilawal",fees:"800"});
+defaultStudents.push({name:"Abdul Kareem",fees:"1000"});
+defaultStudents.push({name:"Abdul Wahab",fees:"1000"});
+defaultStudents.push({name:"Abdul Hakeem",fees:"1000"});
+defaultStudents.push({name:"Awais Shahani",fees:"500"});
+defaultStudents.push({name:"Awais Rodhnani",fees:"800"});
+defaultStudents.push({name:"Naqibullah Solangi",fees:"800"});
+defaultStudents.push({name:"Abdul Rahaman Rodhnani",fees:"500"});
+defaultStudents.push({name:"Sumair Solangi",fees:"800"});
+defaultStudents.push({name:"Yaseen Moryo",fees:"800"});
+defaultStudents.push({name:"Zameer Nagar Khan",fees:"800"});
+defaultStudents.push({name:"Jameel Rodhnani",fees:"700"});
+defaultStudents.push({name:"Abdul Rahaman Chandio",fees:"800"});
+defaultStudents.push({name:"Imran Shahdino",fees:"1000"});
+defaultStudents.push({name:"Faiz Khokhar",fees:"1000"});
+defaultStudents.push({name:"Rahamatullah Roshan",fees:"800"});
+defaultStudents.push({name:"Abbas Gulshan",fees:"800"});
+defaultStudents.push({name:"Farhana Gulzar",fees:"900"});
+defaultStudents.push({name:"Faraz Gulzar",fees:"900"});
+defaultStudents.push({name:"Zameer Gul Bahar",fees:"900"});
+defaultStudents.push({name:"Ghulam Rasool",fees:"1000"});
+defaultStudents.push({name:"Muhammad Jamali",fees:"800"});
+defaultStudents.push({name:"Ahmed Jamali",fees:"800"});
+defaultStudents.push({name:"Amir Khuda Bux",fees:"700"});
+defaultStudents.push({name:"Rahamatullah Jamali",fees:"1000"});
+defaultStudents.push({name:"Ab Kareem Jamali",fees:"1000"});
+let students = JSON.parse(localStorage.getItem('paradise_students')||'null');
+if(!students || students.length===0){students=defaultStudents;}
+let holidays = JSON.parse(localStorage.getItem('paradise_holidays')||'[]');
+let att = JSON.parse(localStorage.getItem('paradise_att')||'{}');
+let showFees = localStorage.getItem('paradise_showFees')!=='0';
+const months=["January","February","March","April","May","June","July","August","September","October","November","December"];
+let mSel=document.getElementById('month');
+let ySel=document.getElementById('year');
+months.forEach(function(m,i){let o=document.createElement('option');o.value=i+1;o.text=m;o.selected=(i===new Date().getMonth());mSel.appendChild(o);});
+for(let y=2024;y<=2030;y++){let o=document.createElement('option');o.value=y;o.text=y;o.selected=(y===new Date().getFullYear());ySel.appendChild(o);}
+mSel.onchange=ySel.onchange=render;
+function saveLocal(){localStorage.setItem('paradise_students',JSON.stringify(students));localStorage.setItem('paradise_holidays',JSON.stringify(holidays));localStorage.setItem('paradise_att',JSON.stringify(att));localStorage.setItem('paradise_showFees',showFees?'1':'0');}
+function toggleFees(){showFees=!showFees;saveLocal();render();}
+function addStudent(){let n=document.getElementById('sName').value.trim();let f=document.getElementById('sFees').value||"0";if(!n){alert("نام لکھیں");return;}students.push({name:n,fees:f});document.getElementById('sName').value="";document.getElementById('sFees').value="";saveLocal();render();}
+function addHoliday(){let d=document.getElementById('hDate').value;let n=document.getElementById('hName').value.trim()||"Holiday";if(!d){alert("تاریخ منتخب کریں");return;}let dt=new Date(d);let fmt=String(dt.getDate()).padStart(2,'0')+"/"+String(dt.getMonth()+1).padStart(2,'0')+"/"+dt.getFullYear();holidays.push({date:fmt,name:n});document.getElementById('hName').value="";saveLocal();render();}
+function getHoliday(d,m,y){let fmt=String(d).padStart(2,'0')+"/"+String(m).padStart(2,'0')+"/"+y;let f=holidays.find(function(h){return h.date===fmt;});return f?f.name:"";}
+function render(){
+let m=+mSel.value;let y=+ySel.value;
+document.getElementById('titleMonth').innerText=months[m-1]+" "+y;
+document.getElementById('totalStd').innerText=students.length;
+document.getElementById('feesBtn').innerText=showFees?"Fees Hide کریں":"Fees Show کریں";
+document.getElementById('mainCard').classList.toggle('hide-fees',!showFees);
+let sl="";for(let i=0;i<students.length;i++){sl+='<span class="chip">'+(i+1)+'. '+students[i].name+(showFees?' - '+students[i].fees+' Rs':'')+' <b onclick="students.splice('+i+',1);saveLocal();render()" style="color:red;cursor:pointer"> X</b></span>';}
+document.getElementById('studentList').innerHTML=sl;
+let hl="";for(let i=0;i<holidays.length;i++){hl+='<span class="chip" style="background:#fef3c7">'+holidays[i].date+' - '+holidays[i].name+' <b onclick="holidays.splice('+i+',1);saveLocal();render()" style="color:red;cursor:pointer"> X</b></span>';}
+document.getElementById('holidayList').innerHTML=hl;
+let days=new Date(y,m,0).getDate();
+let html='<table><tr><th>Student</th>';
+for(let d=1;d<=days;d++){let dt=new Date(y,m-1,d);let wd=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][dt.getDay()];html+='<th>'+d+'<br><span style="font-size:9px">'+wd+'</span></th>';}
+html+='<th>Total P</th></tr>';
+for(let i=0;i<students.length;i++){
+let pCount=0;html+='<tr><td>'+(i+1)+'. '+students[i].name+'<br><span class="fees-col" style="font-weight:400;font-size:11px">'+students[i].fees+' Rs</span></td>';
+for(let d=1;d<=days;d++){let dt=new Date(y,m-1,d);let day=dt.getDay();let hol=getHoliday(d,m,y);let key=y+'-'+m+'-'+i+'-'+d;if(day===0||day===6||hol!==""){html+='<td class="OFF">'+(hol?hol:"OFF")+'</td>';}else{let v=att[key]||"P";if(v==="P")pCount++;html+='<td class="'+v+'"><select class="att '+v+'" onchange="att[\''+key+'\']=this.value;saveLocal();render()"><option '+(v==="P"?"selected":"")+'>P</option><option '+(v==="A"?"selected":"")+'>A</option><option '+(v==="L"?"selected":"")+'>L</option></select></td>';}}
+html+='<td><b>'+pCount+'</b></td></tr>';
+}
+html+='</table>';
+document.getElementById('tableWrap').innerHTML=html;
+}
+function saveToSheet(){if(SCRIPT_URL.indexOf("PASTE_YOUR")!==-1){alert("پہلے SCRIPT_URL میں لنک ڈالیں");return;}document.getElementById('status').innerText="Save ہو رہا ہے...";fetch(SCRIPT_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"application/json"},body:JSON.stringify({year:+ySel.value,month:+mSel.value,students:students,holidays:holidays,att:att})}).then(function(){document.getElementById('status').innerText="ہو گیا! Sheet چیک کریں۔";});}
+saveLocal();render();
+</script>
+</body>
+</html>
