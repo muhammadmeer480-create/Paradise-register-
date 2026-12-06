@@ -119,4 +119,44 @@ function loadTable(){
 function changeVal(si,day,val,el){ let s=students[si]; if(!data[s]) data[s]={}; data[s][day]=val; el.parentElement.className=val; }
 function toggleFees(){ feesHidden=!feesHidden; document.getElementById('mainBox').classList.toggle('hideFees',feesHidden); }
 function addHoliday(){
-  let d=parseInt(document.getElementById('holDate').value
+  let d=parseInt(document.getElementById('holDate').value);
+  let name=document.getElementById('holName').value;
+  if(!d) return alert('Please select date');
+  students.forEach(s=>{ if(!data[s]) data[s]={}; data[s][d]='OFF'; });
+  if(name) document.getElementById('msg').innerText = name+' - Holiday Added';
+  loadTable();
+}
+function autoWeekend(){
+  let y=parseInt(yearSel.value), m=parseInt(monthSel.value);
+  let days=daysInMonth(y,m);
+  students.forEach(s=>{ if(!data[s]) data[s]={}; for(let d=1;d<=days;d++){ let wd=new Date(y,m-1,d).getDay(); if(wd==0) data[s][d]='OFF'; if(wd==6) data[s][d]='HALF'; } });
+  loadTable();
+}
+function addStudent(){
+  let n=document.getElementById('newName').value.trim();
+  let f=document.getElementById('newFees').value;
+  if(!n) return alert('Please write name');
+  students.push(n); if(f) feesData[n]=f;
+  document.getElementById('newName').value=''; document.getElementById('newFees').value='';
+  loadTable();
+}
+async function saveAll(){
+  let y=yearSel.value, m=String(monthSel.value).padStart(2,'0');
+  let rows=[];
+  students.forEach(s=>{
+    if(!data[s]) return;
+    Object.keys(data[s]).forEach(d=>{
+      let v=data[s][d]; if(!v) return;
+      let day=String(d).padStart(2,'0');
+      rows.push({date:y+'-'+m+'-'+day, student:s, fees:feesData[s]||'', status:v});
+    });
+  });
+  if(rows.length==0) return alert('No attendance to save');
+  document.getElementById('msg').innerText='Saving...';
+  for(let r of rows){ await fetch(SCRIPT_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'application/json'},body:JSON.stringify(r)}); }
+  document.getElementById('msg').innerText='Saved Successfully!';
+}
+loadTable();
+</script>
+</body>
+</html>
