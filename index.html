@@ -3,33 +3,50 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Class Attendance</title>
+<title>Attendance Sheet</title>
 <style>
-body{font-family:Arial,sans-serif;background:#f2f2f2;margin:0;padding:10px}
-h1{text-align:center}
-.box{background:#fff;padding:12px;border-radius:10px;max-width:1100px;margin:auto}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
-select,input,button{padding:8px;font-size:15px;border-radius:6px;border:1px solid #ccc}
-button{background:#1a73e8;color:#fff;border:none;cursor:pointer}
-button.save{background:#0a7a42;width:100%;padding:12px;font-size:17px;margin-top:10px}
+body{font-family:Arial,sans-serif;background:#eef2f7;margin:0;padding:10px}
+.box{background:#fff;padding:12px;border-radius:12px;max-width:1200px;margin:auto}
+h2{margin:5px 0}
+.legend{color:#555;margin:8px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+select,input,button{padding:9px;font-size:15px;border-radius:7px;border:1px solid #ccc}
+button{background:#1a3a8a;color:#fff;border:none;cursor:pointer}
+button.save{background:#0a7a42;width:100%;padding:13px;font-size:17px}
 button.reset{background:#d93025}
-table{width:100%;border-collapse:collapse;overflow-x:auto;display:block}
-th,td{border:1px solid #ddd;padding:6px;text-align:center;min-width:32px}
-th:first-child,td:first-child{text-align:left;min-width:150px;position:sticky;left:0;background:#fff}
-.P{background:#c8f7c5}
-.A{background:#f7c5c5}
+table{width:100%;border-collapse:collapse;display:block;overflow-x:auto}
+th,td{border:1px solid #ddd;padding:6px;text-align:center;min-width:55px}
+th{background:#1a3a8a;color:#fff}
+th:first-child,td:first-child{text-align:left;min-width:160px;position:sticky;left:0;background:#fff;z-index:1}
+th:first-child{background:#1a3a8a}
+td select{border:none;width:100%;font-weight:bold;font-size:16px;background:transparent;text-align:center}
+.P{background:#d7f8d7}
+.A{background:#ffd6d6}
+.L{background:#fff3b0}
+.OFF{background:#e5e5e5}
+.HALF{background:#ffd9a0}
+.HOLIDAY{background:#d0d0ff}
+small{display:block;font-weight:normal;font-size:12px}
 #msg{text-align:center;color:green;font-weight:bold}
+.fees{width:70px}
 </style>
 </head>
 <body>
 <div class="box">
-<h1>Class Attendance</h1>
+<h2 id="title">Attendance Sheet</h2>
+<p class="legend">P = Present &nbsp; A = Absent &nbsp; L = Leave &nbsp; HALF = Half Day &nbsp; OFF = Sunday / Holiday &nbsp; HOLIDAY = Holiday</p>
 
 <div class="row">
-<label>Month and Year</label>
-<select id="month"></select>
-<select id="year"></select>
+<label>Month</label><select id="month"></select>
+<label>Year</label><select id="year"></select>
 <button onclick="loadTable()">Load</button>
+</div>
+
+<div class="row">
+<label>Holiday Date (Day):</label><input type="number" id="holDay" min="1" max="31" placeholder="Day">
+<button onclick="addHoliday('OFF')">Add Holiday - Full OFF</button>
+<button onclick="addHoliday('HALF')">Add Holiday - Half</button>
+<button onclick="autoWeekend()">Saturday Half + Sunday OFF</button>
 </div>
 
 <div id="wrap"></div>
@@ -43,6 +60,7 @@ th:first-child,td:first-child{text-align:left;min-width:150px;position:sticky;le
 <h3>New Student</h3>
 <div class="row">
 <input id="newName" placeholder="Write Name">
+<input id="newFees" placeholder="Fees" type="number">
 <button onclick="addStudent()">+ Add Student</button>
 </div>
 </div>
@@ -50,87 +68,93 @@ th:first-child,td:first-child{text-align:left;min-width:150px;position:sticky;le
 <script>
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwsrWQCyhQjPC05LgSme-cX8L9SmMcF2XIJ5q6J6tCQ30PbGMZ6wWYyFhSs6K6lCYE/exec";
 
-let students = ["Hadi Bhand","Hassnain Bhand","Niaz Bakhar","Mujeeb Brikhay","Ghulam Nabi","Faizan Ali","Hassan Nawaz","Hussain Nawaz","Imran Ramzan","Javed Ramzan","Abdul Ghani","Rafique Khokhar","Ehsan Bilawal","Ameer Ali","Shahabuddin","Mehmood","Noor Ahmed","Kashif Ali","Bilal Ahmed","Usman Ghani","Ali Raza","Zeeshan Ahmed","Imran Ali","Sajid Ali","Naveed Ahmed"];
-
-let data = {}; // data[student][day] = P or A
-
-const monthSel = document.getElementById('month');
-const yearSel = document.getElementById('year');
-const months = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+let students = ["Hadi Bhand","Hassnain Bhand","Niaz Bakhar","Mujeeb Brikhayani","Ghulam Nabi","Faizan Bhand","Hassan Nawaz","Hussain Nawaz","Imran Ramzan","Javed Ramzan","Abdul Ghani","Rafique Khokhar","Ehsan Bilawal","Ameer Ali","Shahabuddin","Mehmood","Noor Ahmed","Kashif Ali","Bilal Ahmed","Usman Ghani","Ali Raza","Zeeshan Ahmed","Imran Ali","Sajid Ali","Naveed Ahmed"];
+let feesData = {};
+let data = {};
+const monthSel=document.getElementById('month');
+const yearSel=document.getElementById('year');
+const months=["January","February","March","April","May","June","July","August","September","October","November","December"];
+const week=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 months.forEach((m,i)=>{let o=document.createElement('option');o.value=i+1;o.text=m;monthSel.appendChild(o);});
 for(let y=2024;y<=2030;y++){let o=document.createElement('option');o.value=y;o.text=y;yearSel.appendChild(o);}
-let now = new Date();
-monthSel.value = now.getMonth()+1;
-yearSel.value = now.getFullYear();
-
+let now=new Date(); monthSel.value=now.getMonth()+1; yearSel.value=now.getFullYear();
 function daysInMonth(y,m){return new Date(y,m,0).getDate();}
 
 function loadTable(){
-  let y = parseInt(yearSel.value);
-  let m = parseInt(monthSel.value);
-  let days = daysInMonth(y,m);
-  let html = '<table><tr><th>Student</th>';
-  for(let d=1;d<=days;d++) html += '<th>'+d+'</th>';
-  html += '<th>P</th><th>A</th></tr>';
+  let y=parseInt(yearSel.value), m=parseInt(monthSel.value);
+  let days=daysInMonth(y,m);
+  document.getElementById('title').innerText = "Attendance Sheet - "+months[m-1]+" "+y+" | Total: "+students.length;
+  let html='<table><tr><th>Student</th><th>Fees</th>';
+  for(let d=1;d<=days;d++){
+    let wd=week[new Date(y,m-1,d).getDay()];
+    html+='<th>'+d+'<small>'+wd+'</small></th>';
+  }
+  html+='</tr>';
   students.forEach((s,si)=>{
     if(!data[s]) data[s]={};
-    let p=0,a=0;
-    html += '<tr><td>'+s+'</td>';
+    html+='<tr><td>'+(si+1)+'. '+s+'</td><td><input class="fees" type="number" value="'+(feesData[s]||'')+'" onchange="feesData[\''+si+'\']=this.value; feesData[students['+si+']]=this.value"></td>';
     for(let d=1;d<=days;d++){
-      let v = data[s][d] || '';
-      if(v=='P') p++; if(v=='A') a++;
-      html += '<td class="'+v+'" onclick="toggleCell(\''+s.replace(/'/g,"")+'\','+d+',this)">'+v+'</td>';
+      let v=data[s][d]||''; // khali, khud se P nahi aayega
+      html+='<td class="'+v+'"><select onchange="changeVal('+si+','+d+',this.value,this)"><option value="" '+(v==''?'selected':'')+'>-</option><option value="P" '+(v=='P'?'selected':'')+'>P</option><option value="A" '+(v=='A'?'selected':'')+'>A</option><option value="L" '+(v=='L'?'selected':'')+'>L</option><option value="HALF" '+(v=='HALF'?'selected':'')+'>HALF</option><option value="OFF" '+(v=='OFF'?'selected':'')+'>OFF</option><option value="HOLIDAY" '+(v=='HOLIDAY'?'selected':'')+'>HOLIDAY</option></select></td>';
     }
-    html += '<td>'+p+'</td><td>'+a+'</td></tr>';
+    html+='</tr>';
   });
-  html += '</table>';
-  document.getElementById('wrap').innerHTML = html;
+  html+='</table>';
+  document.getElementById('wrap').innerHTML=html;
 }
-
-function toggleCell(student,day,cell){
-  if(!data[student]) data[student]={};
-  let cur = data[student][day] || '';
-  let next = cur=='' ? 'P' : cur=='P' ? 'A' : '';
-  data[student][day]=next;
+function changeVal(si,day,val,el){
+  let s=students[si];
+  if(!data[s]) data[s]={};
+  data[s][day]=val;
+  el.parentElement.className=val;
+}
+function addHoliday(type){
+  let d=parseInt(document.getElementById('holDay').value);
+  if(!d) return alert('Please write day number, like 15');
+  students.forEach(s=>{ if(!data[s]) data[s]={}; data[s][d]=type; });
   loadTable();
 }
-
+function autoWeekend(){
+  let y=parseInt(yearSel.value), m=parseInt(monthSel.value);
+  let days=daysInMonth(y,m);
+  students.forEach(s=>{
+    if(!data[s]) data[s]={};
+    for(let d=1;d<=days;d++){
+      let wd=new Date(y,m-1,d).getDay();
+      if(wd==0) data[s][d]='OFF';
+      if(wd==6) data[s][d]='HALF';
+    }
+  });
+  loadTable();
+}
 function addStudent(){
-  let n = document.getElementById('newName').value.trim();
+  let n=document.getElementById('newName').value.trim();
+  let f=document.getElementById('newFees').value;
   if(!n) return alert('Please write name');
-  students.push(n);
-  document.getElementById('newName').value='';
+  students.push(n); if(f) feesData[n]=f;
+  document.getElementById('newName').value=''; document.getElementById('newFees').value='';
   loadTable();
 }
-
-function resetAll(){
-  if(!confirm('Reset all?')) return;
-  data={};
-  loadTable();
-}
+function resetAll(){ if(!confirm('Reset all?')) return; data={}; loadTable(); }
 
 async function saveAll(){
-  let y = yearSel.value;
-  let m = String(monthSel.value).padStart(2,'0');
-  let rows = [];
+  let y=yearSel.value, m=String(monthSel.value).padStart(2,'0');
+  let rows=[];
   students.forEach(s=>{
     if(!data[s]) return;
     Object.keys(data[s]).forEach(d=>{
-      let v = data[s][d];
-      if(!v) return;
-      let day = String(d).padStart(2,'0');
-      let date = y+'-'+m+'-'+day; // sahi date, jaise 2026-12-06
-      rows.push({date:date, student:s, fees:'', status:v});
+      let v=data[s][d]; if(!v) return;
+      let day=String(d).padStart(2,'0');
+      rows.push({date:y+'-'+m+'-'+day, student:s, fees:feesData[s]||'', status:v});
     });
   });
   if(rows.length==0) return alert('No attendance to save');
-  document.getElementById('msg').innerText = 'Saving...';
+  document.getElementById('msg').innerText='Saving...';
   for(let r of rows){
     await fetch(SCRIPT_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'application/json'},body:JSON.stringify(r)});
   }
-  document.getElementById('msg').innerText = 'Saved Successfully!';
+  document.getElementById('msg').innerText='Saved Successfully!';
 }
-
 loadTable();
 </script>
 </body>
